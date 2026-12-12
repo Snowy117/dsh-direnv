@@ -12,7 +12,7 @@ import { createEvaluator } from './evaluator/index.ts'
 import { createGate } from './gate.ts'
 import { createNoticeTracker } from './notice.ts'
 import { assertPublishedRuntime, createRuntimeClass, resolveLocalSubprocessRuntime } from './runtime.ts'
-import { registerStatusRoute } from './status-route.ts'
+import { admissionDeps, registerStatusRoute } from './status-route.ts'
 import type {
   AgentSlice,
   LoggerLike,
@@ -24,7 +24,7 @@ import type {
 } from './types.ts'
 
 const PLUGIN_NAME = 'dsh-direnv'
-const PLUGIN_VERSION = '0.1.0-alpha.2'
+const PLUGIN_VERSION = '0.1.0-alpha.3'
 const LLM_PACKAGE = '@deepseek-ai/dsh-llm'
 const MAX_TRACKED_SESSIONS = 512
 
@@ -238,16 +238,21 @@ export async function apply(ctx: PluginContext, config?: Partial<Settings>): Pro
   }
 
   if (settings.sidebar !== false) {
-    ctx.inject(['webServer', 'connection'], (scope) => {
-      registerStatusRoute(scope, {
-        evaluator,
-        gate,
-        config: settings,
-        log,
-        sessionDirs,
-        plugin: { name: PLUGIN_NAME, version: PLUGIN_VERSION },
+    // Two steps because the dependency list differs by DSH version: ask
+    // `connection`, then decide whether the nested credential registry exists
+    // before naming it (see `admissionDeps`).
+    ctx.inject(['connection'], (connectionScope) => {
+      connectionScope.inject(admissionDeps(connectionScope), (scope) => {
+        registerStatusRoute(scope, {
+          evaluator,
+          gate,
+          config: settings,
+          log,
+          sessionDirs,
+          plugin: { name: PLUGIN_NAME, version: PLUGIN_VERSION },
+        })
+        log('info', 'sidebar status route registered')
       })
-      log('info', 'sidebar status route registered')
     })
   }
 

@@ -2,7 +2,7 @@
 
 > 一个 DSH（DeepSeek Harness）插件：让每个工作区的子进程都自动带上该工作区 `direnv` 的环境——仿佛 dsh 本身就是在那个目录下被启动的。
 >
-> 目标版本：DSH `0.1.7-rc.1` 起、上界 `<0.3.0-0`（`0.2.0-rc.2` 已复核，见 §7.3） · 交付形态：npm 包 `dsh-direnv`（MIT，双语文档）
+> 目标版本：DSH `0.1.7-rc.1` 起、上界 `<0.4.0-0`（`0.3.0-rc.1` 已复核，见 §7.4） · 交付形态：npm 包 `dsh-direnv`（MIT，双语文档）
 
 ---
 
@@ -304,7 +304,7 @@ mod = await ctx.loader.internal?.import(spec, <树内 href>, {})
 
 - **不要为了「能解析」而声明 peer**——`ctx.loader.import` 已经覆盖了所有形态。
 - 对**非 `@deepseek-ai/dsh*`** 的包（例如 `@deepseek-ai/schemastery`），版本范围**永远不被校验**（只看键名，且键名要精确等于请求的包名、该包还要在安装闭包内）→ 写错无害。
-- 对 **`@deepseek-ai/dsh*`**，范围**会被 `evaluatePluginCompatibility` 校验**；写错时 `preflight` 直接把该行 `disabled=true`，stderr 打一行 `dsh: disabling profile plugin row "…"`，**启动不被拒绝、插件静默不加载**（发布事故高风险）。所以：要么不声明，要么写一个**确定能匹配**的范围（本项目用 `>=0.1.7-rc.1 <0.3.0-0`，跨 0.1.7→0.2.0 的复核见 §7.3）。
+- 对 **`@deepseek-ai/dsh*`**，范围**会被 `evaluatePluginCompatibility` 校验**；写错时 `preflight` 直接把该行 `disabled=true`，stderr 打一行 `dsh: disabling profile plugin row "…"`，**启动不被拒绝、插件静默不加载**（发布事故高风险）。所以：要么不声明，要么写一个**确定能匹配**的范围（本项目用 `>=0.1.7-rc.1 <0.4.0-0`，跨 0.1.7→0.3.0 的复核见 §7.3、§7.4）。
 - `dependencies` 声明**不参与**这条解析路径；`workspace:` 协议**不帮助解析**（且发布到 npm 后语义还会变）。
 
 > 注：`profileContext.installAnchor` 是运行时真正的安装闭包锚点（实测指向 `.pnpm/@deepseek-ai+dsh@…/node_modules/@deepseek-ai/dsh/package.json`），能解析安装闭包、**不能**解析 profile 本地包。最深兜底里的 `loader.internal` 走的是 Node 内部 loader 句柄（`ModuleLoader.fromInternal()` 在无法识别的 Node 版本上会返回 `undefined`），**只作兜底、不作主路径**。
@@ -314,7 +314,7 @@ mod = await ctx.loader.internal?.import(spec, <树内 href>, {})
 > 2. **row 级 preflight**：单行被置 `disabled=true`，stderr 一行 `dsh: disabling profile plugin row "…"`；**`--dump-config` 不跑 preflight，所以 dump 里这一行看起来完全正常**。
 > 3. **安装期**：`dsh plugin add` 会**硬拒**（exit 1，`installation rejected … nothing was installed`），并提示 `dsh plugin allow-version … --accept-risk`。
 >
-> 另外两条：**不声明任何 `@deepseek-ai/dsh*` peer = 完全不设版本闸**（`evaluatePluginCompatibility` 直接返回 undefined）；`*` 能通过纯粹是 `includePrerelease` 的功劳。所以范围写 `>=0.1.7-rc.1 <0.3.0-0`：0.1.7-rc.1 起的全部 0.1.x 与 0.2.x（含预发布）都通过、0.3.0 起才拦（逐版本矩阵见 §7.3）。**两个曾经的写法都要避开**：`~0.1.7-rc.1` 与 `^0.1.7` 的上界都落在 0.2.0 之前（`0.1.7-rc.1 < 0.1.7`，连下界都不满足），DSH 一升到 0.2 就会静默丢插件；`>=0.1.7` 没有上界，等于放弃闸门。
+> 另外两条：**不声明任何 `@deepseek-ai/dsh*` peer = 完全不设版本闸**（`evaluatePluginCompatibility` 直接返回 undefined）；`*` 能通过纯粹是 `includePrerelease` 的功劳。所以范围写 `>=0.1.7-rc.1 <0.4.0-0`：0.1.7-rc.1 起的全部 0.1.x / 0.2.x / 0.3.x（含预发布）都通过、0.4.0 起才拦（逐版本矩阵见 §7.3、§7.4）。**两个曾经的写法都要避开**：`~0.1.7-rc.1` 与 `^0.1.7` 的上界都落在 0.2.0 之前（`0.1.7-rc.1 < 0.1.7`，连下界都不满足），DSH 一升到 0.2 就会静默丢插件；`>=0.1.7` 没有上界，等于放弃闸门。
 >
 > **排错时必须两边都看**：patch 自身的警告（`patch: entry "…" not found`）**只出现在 `--dump-config` 的 stderr**；row 级 compat 拒绝**只出现在启动时**。
 
@@ -435,7 +435,7 @@ dsh-direnv/
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-subprocess-local": ">=0.1.7-rc.1 <0.3.0-0"
+    "@deepseek-ai/dsh-subprocess-local": ">=0.1.7-rc.1 <0.4.0-0"
   }
 }
 ```
@@ -707,11 +707,52 @@ dsh --profile installed --patch <llm-only overlay> --json "…"          # 真�
 | `npm run typecheck` | 干净 | 干净 |
 | `npm test` | 121 pass / 1 skip / 0 fail | 121 pass / 1 skip / 0 fail |
 
-**结论**：上界写 `<0.3.0-0`，0.1.7-rc.1 与 0.2.0-rc.2 都放行；0.3.0 起继续拦，届时按本节同样三步复核后再决定是否上移。`<0.3.0-0` 里的 `-0` 不是笔误：没有它，`0.3.0-rc.1` 这类预发布仍会满足 `<0.3.0`（预发布排在正式版之前），闸门会漏。
+**结论**：上界写 `<0.3.0-0`，0.1.7-rc.1 与 0.2.0-rc.2 都放行；0.3.0 起继续拦，届时按本节同样三步复核后再决定是否上移。`<0.3.0-0` 里的 `-0` 不是笔误：没有它，`0.3.0-rc.1` 这类预发布仍会满足 `<0.3.0`（预发布排在正式版之前），闸门会漏。（0.3.0 那一步已在 §7.4 走完。）
+
+---
+
+## 7.4 DSH 0.3.0-rc.1 兼容性复核（2026-12-13）
+
+**触发**：`dsh` 的 `next` 移到 `0.3.0-rc.1`（2026-12-12 发布）。按 §7.3 的结论，上界 `<0.3.0-0` 会把插件拦下，而拦下的症状是静默的，所以先复核耦合面。
+
+**判据一：耦合面逐字节比对**
+
+- `@deepseek-ai/dsh-subprocess-local` 的 `lib/types/index.d.ts` 在 `0.2.2-rc.5` 与 `0.3.0-rc.1` 之间**逐字未变**：`LocalSubprocessRuntime` 仍是具名导出兼默认导出，`spawn` / `spawnTerminal` 的方法集合相同。`lib/index.js` 的差异只有 `catch {}` 补上了绑定名、以及前缀文件名里的 hash，**没有行为改动**——D3 的子类化契约未动。
+
+**判据二：先复现失败、再复现通过**
+
+- 改之前，`node test/client-boot.ts` 在 0.3.0-rc.1 的 stderr 上直接打出 `dsh: disabling profile plugin row "direnv-subprocess": Plugin dsh-direnv@0.1.0-alpha.2 is incompatible with dsh 0.3.0-rc.1`，随后 client 行与 `status route` 的断言全红。
+- 只把上界改成 `<0.4.0-0` 之后，`node test/client-boot.ts` 全绿——但 `status route answers the admitted browser` 那条**仍然是 500**，这才暴露与版本闸门无关的第二个缺陷，见下。修复后同一条是 200、未认证那条是 401。
+
+**第二个缺陷：`connection.authentication` 是注入门控的嵌套服务**
+
+`connection.admit()` 内部读 `connection.authentication`（`dsh-client-connection/lib/index.js` 的 `HostConnectionService.admit`）。0.3 起 cordis 把「读一个没在自身 `inject` 里点过名的服务」从返回 `undefined` 改成**抛错**：
+
+```
+Error: cannot get property "connection.authentication" without inject
+    at Proxy.admit (…/dsh-client-connection/lib/index.js:422:15)
+    at Object.handler (…/dsh-direnv/lib/status-route.js:38:42)
+```
+
+抛点在**我们的 handler 内部**，于是被 `catch` 变成 `500 {"ok":false,"error":"internal error"}`——既不是 401 也不是 403，从响应上看不出鉴权链断在哪一环。上游自己的 `dsh-client-remote-connection` 同样把 `connection.authentication` 写进 `static inject`，那就是正确写法。
+
+0.2.x 没有这个子服务，无条件点名会让 scope 永远 pending、路由根本不注册，所以按存在性决定：`admissionDeps(scope)` 先 `scope.get('connection.authentication')`，存在才追加；`index.ts` 先 `inject(['connection'])` 再按结果开第二层 `inject`。
+
+**判据三：验收**
+
+| 验收 | 0.2.2-rc.5 | 0.3.0-rc.1 |
+|---|---|---|
+| `npm run typecheck` | 干净 | 干净 |
+| `npm test` | 121 pass / 1 skip / 0 fail | 125 pass / 1 skip / 0 fail |
+| `node test/client-boot.ts` | PASS | PASS（22/22） |
+| `test/harness/run.sh --all` | 14/14 PASS | 14/14 PASS |
+
+**结论**：上界写到 `<0.4.0-0`。0.4.0 起同样按本节三步复核——判据一的逐字节比对是决定性的：`LocalSubprocessRuntime` 的方法集合一变，就必须改代码而不是只抬上界。
 
 ---
 
 ## 8. 已知限制与风险
+
 
 **结构性限制（无法绕过，写进 README）**
 
@@ -725,7 +766,8 @@ dsh --profile installed --patch <llm-only overlay> --json "…"          # 真�
 | 风险 | 缓解 |
 |---|---|
 | ~~**真实 pnpm 安装下出现第二份 `@deepseek-ai/cordis`** ⇒ `Service` 基类身份分叉~~ | **已实测证伪**（§7.2）：`dsh plugin add file:` 真装后 profile 下 0 份 `cordis/package.json`，完整一轮注入跑通、无降级签名 |
-| 与 `LocalSubprocessRuntime` 内部契约耦合，DSH 升级可能破裂 | 用 `peerDependencies: >=0.1.7-rc.1 <0.3.0-0` 让 DSH 在版本不匹配时**大声拒绝**加载，而不是静默出错。上界随每次升级重新复核后上移（0.2.0-rc.2 的复核见 §7.3：`dsh-subprocess-local` 的 `lib/` 逐字节未变，故 0.2.x 已放行） |
+| 与 `LocalSubprocessRuntime` 内部契约耦合，DSH 升级可能破裂 | 用 `peerDependencies: >=0.1.7-rc.1 <0.4.0-0` 让 DSH 在版本不匹配时**大声拒绝**加载，而不是静默出错。上界随每次升级重新复核后上移（0.2.0-rc.2 见 §7.3、0.3.0-rc.1 见 §7.4：`dsh-subprocess-local` 的公开契约均逐字未变） |
+| `connection.admit()` 内部读的是注入门控的嵌套服务 `connection.authentication` | 0.3 起未在自身 `inject` 点名的读取会**抛错**（不是返回 `undefined`），而抛点在 handler 内部 ⇒ 表现为 500 而非 401/403。`admissionDeps` 按子服务是否存在决定依赖表，`index.ts` 分两层 inject（§7.4） |
 | 首次 `use flake` 构建 > 300s（门闸预算） | 门闸按时放行，求值**不中断**（`evaluateTimeoutMs` 默认 0 = 不杀），缓存写好后下一条命令自动带上 |
 | 死循环 `.envrc` 永不结束（不杀默认的代价） | 每目录只有**一个** `direnv` 子进程（in-flight 去重，反复 prewarm 不会叠进程）、4MB 输出上限、`signal` 仍能杀；需要硬兜底就把 `evaluateTimeoutMs` 设成有限值 |
 | **超时/中止只保证「不再等」，不保证被杀的 `.envrc` 没有副作用** | 进程组 SIGKILL 保证不留孤儿（direnv + bash + 孙进程一起死），但它在被杀之前可能已经写过文件、起过服务、改过 git 状态。要靠「根本不执行」来保证无副作用，只能靠 allow 库（不批准）与 `enabled: false`，而不是超时 |

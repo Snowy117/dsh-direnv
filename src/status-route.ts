@@ -24,6 +24,23 @@ export interface StatusRouteDeps {
   plugin: { name: string; version: string }
 }
 
+/**
+ * The services this route has to hold before it may register.
+ *
+ * `admit()` reads `connection.authentication` internally, and DSH 0.3 makes
+ * that read an inject-gated one: a consumer that never named it in its own
+ * `inject` gets `cannot get property "connection.authentication" without
+ * inject` thrown from inside the handler — the route answered 500 rather than
+ * admitting or refusing on 0.3.0-rc.1. 0.2.x has no such sub-service, and
+ * naming a service that never appears would leave the scope pending forever,
+ * so the name is requested only where it already exists.
+ */
+export function admissionDeps(scope: PluginContext): string[] {
+  return scope.get('connection.authentication') === undefined
+    ? ['webServer', 'connection']
+    : ['webServer', 'connection', 'connection.authentication']
+}
+
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const payload = JSON.stringify(body)
   res.writeHead(status, {

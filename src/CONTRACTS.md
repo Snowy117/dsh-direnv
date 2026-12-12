@@ -277,12 +277,18 @@ export function parseEnvelope(body: unknown): StatusEnvelope | null
 
 ```ts
 export function registerStatusRoute(ctx: PluginContext, deps: StatusRouteDeps): unknown
+export function admissionDeps(scope: PluginContext): string[]
 ```
 
 路由：`GET /plugins/dsh-direnv/status.json?sessionId=…`。**必须自己上闸**：校验
 `Host`/`Origin` 与 token cookie（复用 `connection.admit` 那条路；`/plugins/*` 在
 DSH 里默认是零围栏的）。返回体上限最小化：默认不含变量**值**，只有名字与状态。
 两个响应体都按 `StatusEnvelope` 标注，host 与 client 由同一个类型守住线格式。
+
+`admissionDeps` 给出注册前必须持有的服务：0.3 起 `admit()` 内部读
+`connection.authentication`，而 cordis 只允许在 inject 里点过名的消费者读它，所以
+调用方要拿这串依赖再开一层 `inject`；0.2.x 没有那个子服务，点名会让 scope 永远
+pending，因此按存在性决定。
 
 **线格式（冻结——两侧必须逐字按这个来）**：
 
